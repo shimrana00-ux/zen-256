@@ -1,29 +1,200 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090e19"><meta name="description" content="A slower, smaller puzzle. Reach 256. Play Zen 256 free in your browser."><title>Zen 256 — Shimran Labs</title><style>
-:root{color-scheme:dark;--bg:#090e19;--panel:#121d30;--line:#293b56;--cyan:#66e5ff;--violet:#a994ff;--text:#f3f7ff;--muted:#9aacc5}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#263e6b 0,transparent 50%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif;display:grid;place-items:center;padding:24px}.shell{width:min(100%,620px)}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}.brand{font-size:12px;letter-spacing:.2em;font-weight:850;color:var(--cyan)}.tag{border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--muted);font-size:11px}.hero h1{font-size:clamp(32px,7vw,54px);letter-spacing:-.06em;line-height:1;margin:0}.hero p{color:var(--muted);margin:10px 0 22px}.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.score{display:flex;gap:8px}.score div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;text-align:center;min-width:76px}.score small{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.14em}.score b{font-size:19px}.btn{border:1px solid #5bcde866;background:linear-gradient(135deg,#1b3651,#18233a);color:var(--text);padding:10px 14px;border-radius:11px;font:700 12px inherit;cursor:pointer}.btn:hover{border-color:var(--cyan)}.board{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:10px;border:1px solid var(--line);background:#101a2b;border-radius:19px;box-shadow:0 24px 70px #0006;touch-action:none}.cell{aspect-ratio:1;display:grid;place-items:center;border-radius:12px;background:#1a2940;color:#d9e6f7;font-size:clamp(16px,4vw,29px);font-weight:850;letter-spacing:-.05em;transition:background .12s,transform .12s;user-select:none}.cell.filled{background:linear-gradient(145deg,#1f4962,#263b61);color:#eaffff;box-shadow:inset 0 0 0 1px #66e5ff33}.cell.v2{background:#24465b}.cell.v4{background:#2a5270}.cell.v8{background:#37578c}.cell.v16{background:#5b4c91}.cell.v32,.cell.v64{background:#854c88}.cell.v128,.cell.v256{background:#a05d6b}.cell.v512,.cell.v1024,.cell.v2048{background:linear-gradient(135deg,#c17d48,#b84e72);color:white}.cell.block{background:#0c111c;border:1px dashed #53627a;color:#56657c;font-size:11px}.tools{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.hint{color:var(--muted);font-size:12px;margin-top:14px}.message{min-height:24px;color:var(--cyan);font-size:12px;font-weight:700;margin-top:8px}.footer{display:flex;justify-content:space-between;gap:10px;margin-top:22px;padding-top:15px;border-top:1px solid var(--line);color:#7287a4;font-size:11px}button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}@media(max-width:460px){body{padding:14px}.board{gap:6px;padding:7px}.cell{border-radius:8px}.score div{min-width:64px;padding:7px 10px}}
-</style></head><body><main class="shell"><header><div class="brand">SHIMRAN LABS / ARCADE</div><span class="tag">FREE BROWSER GAME</span></header><section class="hero"><h1>Zen 256</h1><p>A slower, smaller puzzle. Reach 256.</p></section><div class="bar"><div class="score"><div><small>Score</small><b id="score">0</b></div><div><small>Best</small><b id="best">0</b></div></div><button class="btn" id="new">New game ↻</button></div><div class="board" id="board" role="application" aria-label="Zen 256 game board"></div><div class="tools" id="tools"><button class="btn" id="undo">Undo</button></div><div class="message" id="message" aria-live="polite">Use arrow keys or swipe to move tiles.</div><p class="hint">Keyboard: ← ↑ → ↓ · Mobile: swipe in any direction · Reach 256 to win.</p><footer class="footer"><span>© Shimran Labs</span><span>Progress saved locally on this device</span></footer></main><script>
-const C={"name":"zen-256","title":"Zen 256","subtitle":"A slower, smaller puzzle. Reach 256.","size":3,"target":256,"mode":"zen"};
-const N=C.size, boardEl=document.getElementById('board'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),msg=document.getElementById('message');
-let grid,score,best=Number(localStorage.getItem('sl-best-'+C.mode)||0),previous=null,won=false,over=false;
-const fibonacci=[1,2,3,5,8,13,21,34,55,89,144,233,377,610,987,1597,2584,4181];
-const blocked=C.mode==='cyber'?new Set([6,8,16,18]):new Set();
-function blank(){return Array.from({length:N},()=>Array(N).fill(0))}
-function spawn(){let slots=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!grid[y][x]&&!blocked.has(y*N+x))slots.push([y,x]);if(!slots.length)return;const [y,x]=slots[Math.floor(Math.random()*slots.length)];grid[y][x]=C.mode==='fibonacci'?(Math.random()<.8?1:2):(Math.random()<.9?2:4)}
-function init(){grid=blank();score=0;won=false;over=false;previous=null;spawn();spawn();msg.textContent='Use arrow keys or swipe to move tiles.';render()}
-function mergeOK(a,b){if(C.mode==='fibonacci')return fibonacci.indexOf(a)>=0&&fibonacci.indexOf(b)>=0&&Math.abs(fibonacci.indexOf(a)-fibonacci.indexOf(b))===1;if(C.mode==='antimatter')return a===b;return a===b}
-function combine(a,b){if(C.mode==='fibonacci')return a+b;if(C.mode==='antimatter')return 0;return a*2}
-function move(dir){if(over||won)return;const before=JSON.stringify(grid),oldScore=score;previous={grid:grid.map(r=>r.slice()),score};let changed=false;
-for(let line=0;line<N;line++){let coords=[];for(let i=0;i<N;i++){let y=dir==='up'?i:dir==='down'?N-1-i:line,x=dir==='left'?i:dir==='right'?N-1-i:line;if(dir==='up'||dir==='down'){x=line}else{y=line}coords.push([y,x])}
-if(C.mode==='cyber')coords=coords.filter(([y,x])=>!blocked.has(y*N+x));
-let vals=coords.map(([y,x])=>grid[y][x]).filter(v=>v>0),out=[];
-for(let i=0;i<vals.length;i++){if(i+1<vals.length&&mergeOK(vals[i],vals[i+1])){const v=combine(vals[i],vals[i+1]);if(v){out.push(v);score+=v}else msg.textContent='Matter and antimatter annihilated.';i++}else out.push(vals[i])}
-while(out.length<coords.length)out.push(0);coords.forEach(([y,x],i)=>{if(grid[y][x]!==out[i])changed=true;grid[y][x]=out[i]})}
-if(!changed){score=oldScore;previous=null;return}
-if(C.mode==='gravity'){for(let x=0;x<N;x++){const vals=[];for(let y=N-1;y>=0;y--)if(grid[y][x])vals.push(grid[y][x]);for(let y=N-1;y>=0;y--)grid[y][x]=vals[N-1-y]||0}}
-spawn();best=Math.max(best,score);localStorage.setItem('sl-best-'+C.mode,best);if(grid.flat().some(v=>v>=C.target)){won=true;msg.textContent='Target reached. Brilliant run!'}else if(!canMove()){over=true;msg.textContent='Board locked. Start a new run.'}render()}
-function canMove(){for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!grid[y][x])return true;if(x<N-1&&mergeOK(grid[y][x],grid[y][x+1]))return true;if(y<N-1&&mergeOK(grid[y][x],grid[y+1][x]))return true}return false}
-function render(){boardEl.innerHTML='';for(let y=0;y<N;y++)for(let x=0;x<N;x++){const v=grid[y][x],el=document.createElement('div');el.className='cell'+(v?' filled v'+Math.min(v,2048):'')+(blocked.has(y*N+x)?' block':'');el.textContent=blocked.has(y*N+x)?'LOCK':v?C.mode==='fibonacci'?v:v.toLocaleString():'';boardEl.append(el)}scoreEl.textContent=score;bestEl.textContent=best}
-function undo(){if(!previous)return;grid=previous.grid;score=previous.score;previous=null;won=false;over=false;msg.textContent='Last move undone.';render()}
-document.addEventListener('keydown',e=>{const m={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.key];if(m){e.preventDefault();move(m)}});
-let start=null;boardEl.addEventListener('touchstart',e=>{const t=e.touches[0];start=[t.clientX,t.clientY]},{passive:true});boardEl.addEventListener('touchend',e=>{if(!start)return;const t=e.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];if(Math.max(Math.abs(dx),Math.abs(dy))>25)move(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up');start=null},{passive:true});
-document.getElementById('new').onclick=init;document.getElementById('undo').onclick=undo;init();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zen 256 — by Shimran Alam</title>
+<meta name="description" content="A quieter board, and a smaller mountain.">
+<style>:root{--bg:#f4f1ea;--ink:#44503e;--panel:#dcd8c2;--cell:#e9e6d8;--line:#c9cfae;--accent:#6f9770;--onaccent:#f4f8ee}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Georgia,'Times New Roman',serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;justify-content:center;padding:28px 16px 40px}
+main{width:min(520px,100%)}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(30px,7vw,44px);letter-spacing:.5px;line-height:1.05}
+.tag{opacity:.82;margin-top:6px;font-style:italic}
+.scores{display:flex;gap:8px}
+.score{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 14px;text-align:center;min-width:78px}
+.score small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1.5px;opacity:.7;font-family:Verdana,sans-serif}
+.score b{font-size:20px}
+.bar{display:flex;gap:8px;align-items:center;margin:16px 0 12px;flex-wrap:wrap}
+button{font-family:Verdana,sans-serif;font-size:13px;background:var(--accent);color:var(--onaccent);border:0;border-radius:9px;padding:9px 15px;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.4;cursor:default}
+button.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+#msg{font-style:italic;min-height:20px;flex:1}
+#board{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:10px;touch-action:none;user-select:none;-webkit-user-select:none}
+.cell{aspect-ratio:1;border-radius:10px;background:var(--cell);display:flex;align-items:center;justify-content:center;font-weight:bold;text-align:center;padding:2px;transition:background .45s ease,transform .45s ease;overflow:hidden}
+.cell.new{animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.55);opacity:.3}to{transform:scale(1);opacity:1}}
+.cell.pick{outline:3px dashed var(--accent);cursor:pointer}
+.how{margin-top:18px;line-height:1.55;font-size:15px}
+.how h2{font-size:17px;margin-bottom:6px}
+footer{margin-top:22px;font-size:13px;opacity:.75;border-top:1px solid var(--line);padding-top:12px}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px}
+#overlay.show{display:flex}
+.card{background:var(--bg);color:var(--ink);border-radius:16px;padding:30px;max-width:380px;text-align:center}
+.card h2{margin-bottom:10px;font-size:28px}
+.card p{line-height:1.5;margin-bottom:18px}
+.card button{margin:4px}
+#timerwrap{display:none;height:12px;background:var(--cell);border-radius:6px;overflow:hidden;margin-bottom:12px}
+#timerbar{height:100%;background:var(--accent);width:100%;transition:width .1s linear}
+#powers{display:none;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>Zen 256</h1><p class="tag">A quieter board, and a smaller mountain.</p></div>
+<div class="scores">
+<div class="score"><small>Score</small><b id="score">0</b></div>
+<div class="score"><small>Best</small><b id="best">0</b></div>
+
+</div>
+</header>
+<div class="bar">
+<button id="newBtn">New game</button>
+<button id="undoBtn" class="ghost">Undo</button>
+<span id="msg"></span>
+</div>
+
+
+<div id="board" aria-label="game board"></div>
+<section class="how"><h2>No hurry at all</h2><p>The goal here is just 256, and there is no clock, no streak, and no score worth stressing over. Slide gently with arrow keys, WASD, or a swipe, merge matching tiles, and watch the colors deepen. If the board fills up, nothing bad happens; undo a step or begin again whenever you like. This one is for coffee breaks and slow evenings.</p></section>
+<footer>Made for slow moments by Shimran Alam.</footer>
+</main>
+<div id="overlay"><div class="card">
+<h2 id="ovTitle"></h2><p id="ovText"></p>
+<button id="ovContinue">Keep going</button>
+<button id="ovNew" class="ghost">New game</button>
+</div></div>
+<script>
+const CFG={"key": "zen256", "size": 4, "target": 256, "palette": [["#f4f1ea", "#5a6650"], ["#e9e6d8", "#5a6650"], ["#dcd8c2", "#4c5844"], ["#c9cfae", "#42503a"], ["#aebf9a", "#33402c"], ["#8fae85", "#f4f8ee"], ["#6f9770", "#f2f7ee"], ["#55795c", "#eef5ea"], ["#42634c", "#eaf2e6"], ["#31493a", "#e6efe2"], ["#22352a", "#e2ecdc"]], "blockerColors": ["#3d0c2e", "#ff5d8f"], "antiColors": ["#ef476f", "#ffffff"], "time": 0, "powerups": false, "startMsg": "Breathe in. Slide when ready.", "stuckMsg": "That way is still. Another way, then.", "winTitle": "256, quietly", "winText": "You reached the top of this small hill. Stay and keep merging, or start again from the bottom.", "loseTitle": "The board is full", "loseText": "That is all. Undo a move, or clear the board and begin again whenever you feel like it.", "powerHint": {"clear": "Tap a tile to clear it away.", "swap": "Tap the first tile to swap.", "boost": "Tap a tile to double it."}};
+const N=CFG.size, boardEl=document.getElementById('board'), msgEl=document.getElementById('msg');
+let board=[],score=0,best=+(localStorage.getItem(CFG.key+'-best')||0),history=[],over=false,won=false,keepGoing=false;
+let timeLeft=CFG.time||0,timer=null,charges={clear:1,swap:1,boost:1},pickMode=null,pickFirst=null,mergeTotal=0;
+boardEl.style.gridTemplateColumns='repeat('+N+',1fr)';
+function mergeResult(a,b){return a.v===b.v?{v:a.v*2,score:a.v*2}:null;}function spawnTile(){return{v:Math.random()<0.9?2:4};}function label(t){return String(t.v);}const afterMove=null;
+function emptyCells(){const e=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(!board[r][c])e.push([r,c]);return e;}
+function spawn(){const e=emptyCells();if(!e.length)return;const[r,c]=e[Math.floor(Math.random()*e.length)];board[r][c]=spawnTile();board[r][c].fresh=true;}
+function snapshot(){history.push(JSON.stringify({board,score,timeLeft,charges,mergeTotal}));if(history.length>200)history.shift();}
+function newGame(){board=Array.from({length:N},()=>Array(N).fill(null));score=0;history=[];over=false;won=false;keepGoing=false;mergeTotal=0;charges={clear:1,swap:1,boost:1};pickMode=null;timeLeft=CFG.time||0;spawn();spawn();hideOverlay();say(CFG.startMsg);startTimer();render();}
+function say(t){msgEl.textContent=t;}
+function lines(dir){const L=[];for(let i=0;i<N;i++){const line=[];for(let j=0;j<N;j++){let r,c;if(dir==='left'){r=i;c=j;}else if(dir==='right'){r=i;c=N-1-j;}else if(dir==='up'){r=j;c=i;}else{r=N-1-j;c=i;}line.push([r,c]);}L.push(line);}return L;}
+function move(dir){
+  if(over||(won&&!keepGoing)||pickMode)return;
+  const before=JSON.stringify(board);
+  let merges=0,gained=0;
+  for(const line of lines(dir)){
+    const cells=line.map(([r,c])=>board[r][c]);
+    // segment-aware slide, written plainly:
+    const out=new Array(N).fill(null);let write=0,read=0;
+    while(read<N){
+      if(cells[read]&&cells[read].blocker){out[read]=cells[read];read++;write=read;continue;}
+      const segStart=read,seg=[];
+      while(read<N&&!(cells[read]&&cells[read].blocker)){if(cells[read])seg.push(cells[read]);read++;}
+      write=segStart;
+      for(let k=0;k<seg.length;k++){
+        if(k+1<seg.length){const m=mergeResult(seg[k],seg[k+1]);
+          if(m){merges++;gained+=m.score;if(m.v!==0)out[write++]={v:m.v};k++;continue;}}
+        out[write++]=seg[k];
+      }
+    }
+    line.forEach(([r,c],idx)=>{board[r][c]=out[idx];});
+  }
+  if(JSON.stringify(board)===before){say(CFG.stuckMsg);return;}
+  history.push(JSON.stringify({board:JSON.parse(before),score,timeLeft,charges,mergeTotal}));
+  score+=gained;mergeTotal+=merges;
+  if(afterMove)afterMove(merges,gained);
+  spawn();render();checkEnd();
+}
+function anyMove(){
+  if(emptyCells().length)return true;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=board[r][c];if(!t||t.blocker)continue;
+    for(const[dr,dc]of[[0,1],[1,0]]){const u=board[r+dr]&&board[r+dr][c+dc];if(u&&!u.blocker&&mergeResult(t,u))return true;}}
+  return false;
+}
+function checkEnd(){
+  if(!won&&board.flat().some(t=>t&&Math.abs(t.v)>=CFG.target)){won=true;showOverlay(CFG.winTitle,CFG.winText,true);return;}
+  if(!anyMove()){over=true;stopTimer();showOverlay(CFG.loseTitle,CFG.loseText,false);}
+}
+function showOverlay(title,text,canContinue){
+  document.getElementById('ovTitle').textContent=title;
+  document.getElementById('ovText').textContent=text;
+  document.getElementById('ovContinue').style.display=canContinue?'':'none';
+  document.getElementById('overlay').classList.add('show');
+}
+function hideOverlay(){document.getElementById('overlay').classList.remove('show');}
+function undo(){
+  if(!history.length){say('Nothing to take back yet.');return;}
+  const s=JSON.parse(history.pop());board=s.board;score=s.score;timeLeft=s.timeLeft;charges=s.charges;mergeTotal=s.mergeTotal;
+  over=false;if(won&&!keepGoing)won=false;hideOverlay();say('Taken back. Your move.');startTimer();render();
+}
+function startTimer(){
+  stopTimer();if(!CFG.time)return;
+  timer=setInterval(()=>{if(over||(won&&!keepGoing))return;timeLeft=Math.max(0,timeLeft-0.1);
+    const bar=document.getElementById('timerbar');if(bar)bar.style.width=(100*timeLeft/CFG.time)+'%';
+    const t=document.getElementById('timeLeft');if(t)t.textContent=Math.ceil(timeLeft)+'s';
+    if(timeLeft<=0){over=true;stopTimer();showOverlay(CFG.loseTitle,CFG.loseText,false);render();}},100);
+}
+function stopTimer(){if(timer)clearInterval(timer);timer=null;}
+function render(){
+  if(score>best){best=score;localStorage.setItem(CFG.key+'-best',best);}
+  document.getElementById('score').textContent=score;
+  document.getElementById('best').textContent=best;
+  const t=document.getElementById('timeLeft');if(t)t.textContent=Math.ceil(timeLeft)+'s';
+  boardEl.innerHTML='';
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const d=document.createElement('div');d.className='cell';const tile=board[r][c];
+    if(tile){
+      d.textContent=label(tile);
+      const lvl=tile.blocker?0:Math.min(CFG.palette.length-1,Math.max(0,Math.round(Math.log2(Math.abs(tile.v)||2))-1));
+      const[bg,fg]=tile.blocker?CFG.blockerColors:(tile.v<0?CFG.antiColors:CFG.palette[lvl]);
+      d.style.background=bg;d.style.color=fg;
+      const len=d.textContent.length;
+      d.style.fontSize=(len<=2?30:len<=4?24:len<=7?17:13)+'px';
+      if(tile.fresh){d.classList.add('pop');d.classList.add('new');delete tile.fresh;}
+      if(pickMode)d.classList.add('pick');
+      d.onclick=()=>cellClicked(r,c);
+    }
+    boardEl.appendChild(d);
+  }
+  if(CFG.powerups)for(const k of['clear','swap','boost']){
+    const b=document.getElementById('pow-'+k);b.textContent=b.dataset.name+' ('+charges[k]+')';b.disabled=charges[k]<=0;
+  }
+}
+function cellClicked(r,c){
+  if(!pickMode||!board[r][c]||board[r][c].blocker)return;
+  if(pickMode==='swap'&&!pickFirst){pickFirst=[r,c];say('Now tap the second tile to swap with.');return;}
+  snapshot();
+  if(pickMode==='clear'){board[r][c]=null;say('Tile cleared. Breathing room.');}
+  if(pickMode==='boost'){board[r][c]={v:board[r][c].v*2};say('Boosted. That tile just doubled.');}
+  if(pickMode==='swap'){const[a,b]=pickFirst;const tmp=board[a][b];board[a][b]=board[r][c];board[r][c]=tmp;say('Swapped.');}
+  charges[pickMode]--;pickMode=null;pickFirst=null;render();checkEnd();
+}
+function armPower(kind){
+  if(charges[kind]<=0)return;
+  pickMode=pickMode===kind?null:kind;pickFirst=null;
+  say(pickMode?CFG.powerHint[kind]:'Power-up put away.');
+  render();
+}
+document.addEventListener('keydown',e=>{
+  const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
+  if(map[e.key]){e.preventDefault();move(map[e.key]);}
+  if(e.key==='u'||e.key==='U')undo();
+});
+let tx=0,ty=0;
+boardEl.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+boardEl.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+  move(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+},{passive:true});
+document.getElementById('newBtn').onclick=newGame;
+document.getElementById('undoBtn').onclick=undo;
+document.getElementById('ovNew').onclick=newGame;
+document.getElementById('ovContinue').onclick=()=>{keepGoing=true;hideOverlay();say('Playing on past the goal.');};
+if(CFG.powerups)for(const k of['clear','swap','boost'])document.getElementById('pow-'+k).onclick=()=>armPower(k);
+newGame();
+</script>
+</body>
+</html>
